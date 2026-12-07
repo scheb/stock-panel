@@ -1003,29 +1003,29 @@
         },
         {
             "name": "eluceo/ical",
-            "version": "2.17.0",
+            "version": "2.18.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/markuspoerschke/iCal.git",
-                "reference": "562c723163e19209cdf4ee018579f58b8ec8d78b"
+                "reference": "3b5c4e1c8b1046a16dbfef40cb647b80acb45dec"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/markuspoerschke/iCal/zipball/562c723163e19209cdf4ee018579f58b8ec8d78b",
-                "reference": "562c723163e19209cdf4ee018579f58b8ec8d78b",
+                "url": "https://api.github.com/repos/markuspoerschke/iCal/zipball/3b5c4e1c8b1046a16dbfef40cb647b80acb45dec",
+                "reference": "3b5c4e1c8b1046a16dbfef40cb647b80acb45dec",
                 "shasum": ""
             },
             "require": {
                 "ext-mbstring": "*",
-                "php": "~8.4.0 || ~8.5.0",
+                "php": "~8.4.0 || ~8.5.0 || ~8.6.0",
                 "symfony/deprecation-contracts": "^3.6"
             },
             "require-dev": {
                 "ergebnis/composer-normalize": "^2.48",
                 "friendsofphp/php-cs-fixer": "^3.92",
-                "infection/infection": "^0.32",
+                "infection/infection": "^0.32 || ^0.35",
                 "phpunit/phpunit": "^10.5",
-                "vimeo/psalm": "^6.14"
+                "vimeo/psalm": "^6.14 || ^7.0"
             },
             "type": "library",
             "autoload": {
@@ -1059,7 +1059,7 @@
                 "issues": "https://github.com/markuspoerschke/iCal/issues",
                 "source": "https://github.com/markuspoerschke/iCal"
             },
-            "time": "2026-07-12T22:10:28+00:00"
+            "time": "2026-11-30T11:37:19+00:00"
         },
         {
             "name": "guzzlehttp/guzzle",
