@@ -21,6 +21,7 @@ enum Exchange: string
     case PKN = 'PKN';
     case NCM = 'NCM';
     case NGM = 'NGM';
+    case OQX = 'OQX';
 
     // European
     case LSE = 'LSE';
@@ -59,6 +60,7 @@ enum Exchange: string
             self::PKN => 'OTC Markets OTCPK',
             self::NCM => 'NasdaqCM',
             self::NGM => 'NasdaqGM',
+            self::OQX => 'OTC Markets',
 
             self::LSE => 'London',
             self::VIE => 'Wien',
@@ -95,6 +97,7 @@ enum Exchange: string
             self::PKN => '🇺🇸',
             self::NCM => '🇺🇸',
             self::NGM => '🇺🇸',
+            self::OQX => '🇺🇸',
 
             self::LSE => '🇬🇧',
             self::VIE => '🇦🇹',
