@@ -10,6 +10,7 @@ use App\Repository\StockHistoryRepository;
 use App\Repository\StockRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\EventDispatcher\EventDispatcherInterface;
+use Psr\Log\LoggerInterface;
 use Scheb\YahooFinanceApi\ApiClient;
 use Scheb\YahooFinanceApi\Exception\ApiException;
 use Scheb\YahooFinanceApi\Results\HistoricalData;
@@ -34,6 +35,7 @@ class StockPriceProvider
         private readonly ApiClient                $api,
         private readonly EventDispatcherInterface $eventDispatcher,
         private readonly StockHistoryRepository $stockHistoryRepository,
+        private readonly LoggerInterface $logger,
     ) {
         $this->stockRepo = $em->getRepository(Stock::class);
     }
@@ -208,6 +210,10 @@ class StockPriceProvider
             $exchange = Exchange::from($mostRecentPrice->exchange);
         } catch (\ValueError) {
             $exchange = null;
+            $this->logger->error('Could not map exchange "{exchange}" for symbol "{symbol}".', [
+                'exchange' => $mostRecentPrice->exchange,
+                'symbol' => $mostRecentPrice->symbol,
+            ]);
         }
 
         // Currency conversion
