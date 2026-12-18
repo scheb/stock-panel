@@ -1,0 +1,93 @@
+{% extends "base.html.twig" %}
+
+{% block title %}{{ parent() }} &ndash; Synchronisierungsergebnis{% endblock %}
+
+{% block body %}
+    <div class="container-lg py-3">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h1 class="mb-0">Synchronisierungsergebnis</h1>
+            <div>
+                <a href="{{ path('stock_sync') }}" class="btn btn-outline-secondary me-2">
+                    <i class="bi bi-upload"></i> Weitere Datei
+                </a>
+                <a href="{{ path('stock_table') }}" class="btn btn-primary">
+                    Zur Tabelle
+                </a>
+            </div>
+        </div>
+
+        {% if changes is empty %}
+            <div class="alert alert-info">
+                Keine Änderungen gefunden &ndash; alle Positionen aus der CSV-Datei sind bereits aktuell.
+            </div>
+        {% else %}
+            <p class="text-muted">{{ changes|length }} Position(en) wurden erstellt oder aktualisiert.</p>
+            <div class="table-responsive">
+                <table class="table table-striped align-middle">
+                    <thead>
+                    <tr>
+                        <th rowspan="2" class="align-middle">Status</th>
+                        <th rowspan="2" class="align-middle">ISIN</th>
+                        <th rowspan="2" class="align-middle">Name</th>
+                        <th colspan="2" class="text-center border-bottom-0">Anzahl</th>
+                        <th colspan="2" class="text-center border-bottom-0">Einstandskurs</th>
+                        <th colspan="2" class="text-center border-bottom-0">Währung</th>
+                        <th rowspan="2" class="text-end align-middle">Aktion</th>
+                    </tr>
+                    <tr>
+                        <th class="text-end text-muted small">Alt</th>
+                        <th class="text-end small">Neu</th>
+                        <th class="text-end text-muted small">Alt</th>
+                        <th class="text-end small">Neu</th>
+                        <th class="text-center text-muted small">Alt</th>
+                        <th class="text-center small">Neu</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {% for change in changes %}
+                        <tr>
+                            <td>
+                                {% if change.isCreated %}
+                                    <span class="badge bg-success">Neu</span>
+                                {% else %}
+                                    <span class="badge bg-primary">Aktualisiert</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-nowrap"><code>{{ change.stock.isin }}</code></td>
+                            <td>
+                                {{ change.stock.name }}
+                                {% if change.stock.symbols is empty %}
+                                    <span class="badge bg-warning text-dark ms-1">Symbols fehlen</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end text-nowrap text-muted">
+                                {{ change.oldQuantity is not null ? change.oldQuantity|sonata_number_format_decimal : '–' }}
+                            </td>
+                            <td class="text-end text-nowrap{% if change.hasQuantityChanged %} fw-bold{% endif %}">
+                                {{ change.newQuantity|sonata_number_format_decimal }}
+                            </td>
+                            <td class="text-end text-nowrap text-muted">
+                                {{ change.oldInitialPrice is not null ? change.oldInitialPrice|sonata_number_format_decimal({'fraction_digits': 4}) : '–' }}
+                            </td>
+                            <td class="text-end text-nowrap{% if change.hasInitialPriceChanged %} fw-bold{% endif %}">
+                                {{ change.newInitialPrice|sonata_number_format_decimal({'fraction_digits': 4}) }}
+                            </td>
+                            <td class="text-center text-nowrap text-muted">
+                                {{ change.oldCurrency is not null ? change.oldCurrency : '–' }}
+                            </td>
+                            <td class="text-center text-nowrap{% if change.hasCurrencyChanged %} fw-bold{% endif %}">
+                                {{ change.newCurrency }}
+                            </td>
+                            <td class="text-end text-nowrap">
+                                <a href="{{ path('stock_edit', {id: change.stock.id}) }}" class="btn btn-sm btn-outline-secondary" title="Bearbeiten">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+    </div>
+{% endblock %}

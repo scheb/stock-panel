@@ -1,0 +1,25 @@
+{% extends "base.html.twig" %}
+
+{% block title %}{{ parent() }} &ndash; Portfolio synchronisieren{% endblock %}
+
+{% block body %}
+    <div class="container py-3">
+        <h1>Portfolio synchronisieren</h1>
+        <p class="text-muted">Lade den CSV-Export deines Depots hoch. Bestehende Positionen werden anhand der ISIN abgeglichen und aktualisiert (Anzahl, Einstandskurs, Währung). Unbekannte ISINs werden automatisch neu angelegt.</p>
+
+        <div class="card">
+            <div class="card-body">
+                <form method="post" action="{{ path('stock_sync') }}" enctype="multipart/form-data">
+                    <input type="hidden" name="_token" value="{{ csrf_token('stock_sync') }}">
+                    <div class="mb-3">
+                        <label for="csv_file" class="form-label">CSV-Datei</label>
+                        <input type="file" class="form-control" id="csv_file" name="csv_file" accept=".csv,text/csv" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-upload"></i> Synchronisieren
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+{% endblock %}

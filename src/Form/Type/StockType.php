@@ -18,6 +18,7 @@ class StockType extends AbstractType
         $comparators = ['Kurs fällt unter' => Stock::COMPARATOR_BELOW, 'Kurs steigt über' => Stock::COMPARATOR_ABOVE];
         $builder
             ->add("name", null, ['label' => 'Name'])
+            ->add('isin', TextType::class, ['label' => 'ISIN', 'required' => false])
             ->add('symbols', TextType::class, ['label' => 'Symbols', 'required' => true])
             ->add("category", null, ['label' => 'Kategorie (optional)', 'required' => false])
             ->add("quantity", NumberType::class, ['label' => 'Anzahl', 'required' => false, 'scale' => 6])

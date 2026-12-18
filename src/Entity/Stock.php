@@ -33,8 +33,11 @@ class Stock
     #[ORM\Column(name: 'name', type: 'string', length: 50)]
     private string $name;
 
-    #[ORM\Column(name: 'symbols', type: 'simple_array')]
-    private array $symbols;
+    #[ORM\Column(name: 'isin', type: 'string', length: 12, unique: true, nullable: true)]
+    private ?string $isin = null;
+
+    #[ORM\Column(name: 'symbols', type: 'simple_array', nullable: true)]
+    private ?array $symbols = [];
 
     #[ORM\Column(name: 'category', type: 'string', nullable: true)]
     private ?string $category = null;
@@ -253,21 +256,33 @@ class Stock
         return $this;
     }
 
+    public function getIsin(): ?string
+    {
+        return $this->isin;
+    }
+
+    public function setIsin(?string $isin): self
+    {
+        $isin = null !== $isin ? trim(strtoupper($isin)) : null;
+        $this->isin = '' === $isin ? null : $isin;
+        return $this;
+    }
+
     /**
      * @return string[]
      */
     public function getSymbols(): array
     {
-        return $this->symbols;
+        return $this->symbols ?? [];
     }
 
     /**
-     * @param string[] $symbols
+     * @param string[]|null $symbols
      * @return $this
      */
-    public function setSymbols(array $symbols): self
+    public function setSymbols(?array $symbols): self
     {
-        $this->symbols = $symbols;
+        $this->symbols = $symbols ?? [];
         return $this;
     }
 
