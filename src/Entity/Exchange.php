@@ -63,6 +63,8 @@ enum Exchange: string
             self::OQX => 'OTC Markets',
 
             self::LSE => 'London',
+            self::AQS => 'Aquis',
+            self::IOB => 'London IOB',
             self::VIE => 'Wien',
             self::BRU => 'Brüssel',
             self::PRA => 'Prag',
@@ -100,6 +102,8 @@ enum Exchange: string
             self::OQX => '🇺🇸',
 
             self::LSE => '🇬🇧',
+            self::AQS => '🇬🇧',
+            self::IOB => '🇬🇧',
             self::VIE => '🇦🇹',
             self::BRU => '🇧🇪',
             self::PRA => '🇨🇿',
