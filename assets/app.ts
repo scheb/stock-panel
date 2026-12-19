@@ -1,5 +1,5 @@
 import * as Highcharts from 'highcharts/highstock';
-import {Tab} from "bootstrap"
+import {Dropdown, Tab} from "bootstrap"
 import './styles/app.scss';
 import {deleteCookie, setCookie} from "./utils";
 import {StockChart} from "./charts";
@@ -20,8 +20,9 @@ window.document.addEventListener("DOMContentLoaded", function() {
     // Privacy button
     new PrivacyButton(window.document.getElementById('privacyButton'));
 
-    // Delete buttons
+    // Delete buttons & action dropdowns
     initDeleteButtons();
+    initDropdowns();
 
     // Init tabs
     window.document.querySelectorAll('[data-bs-toggle="tab"]')
@@ -62,6 +63,15 @@ function initDeleteButtons() {
                         window.location.href = '/delete/'+ deleteButton.dataset['deleteStock'];
                     }
                 })
+            }
+        });
+}
+
+function initDropdowns() {
+    window.document.querySelectorAll('[data-bs-toggle="dropdown"]')
+        .forEach((toggle: Element) => {
+            if (toggle instanceof HTMLElement) {
+                Dropdown.getOrCreateInstance(toggle);
             }
         });
 }
@@ -115,6 +125,7 @@ class RefreshButton {
         if (response.status === 200) {
             this.stockTable.innerHTML = response.data;
             initDeleteButtons();
+            initDropdowns();
             this.startAutoRefresh();
         } else {
             alert('Could not update stock prices: ' + response.data);

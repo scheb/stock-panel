@@ -13,6 +13,29 @@
                     <button class="btn btn-danger px-1 py-0" data-delete-stock="{{ stock.id }}" data-delete-stock-name="{{ stock.name }}" title="Löschen"><span class="bi bi-x-circle-fill"></span></button>
                     <a href="{{ path("stock_favourite", {"id": stock.id}) }}" class="btn btn-warning px-1 py-0"><span class="bi {% if stock.favourite %}bi-star{% else %}bi-star-fill{% endif %}"></span></a>
                 </span>
+                <span class="dropdown actions-mobile">
+                    <button class="btn btn-sm btn-link text-body px-2 py-1" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Aktionen für {{ stock.name }}">
+                        <span class="bi bi-three-dots-vertical"></span>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li>
+                            <a class="dropdown-item" href="{{ path("stock_edit", {"id": stock.id}) }}">
+                                <span class="bi bi-pencil-fill text-primary me-2"></span>Bearbeiten
+                            </a>
+                        </li>
+                        <li>
+                            <a class="dropdown-item" href="{{ path("stock_favourite", {"id": stock.id}) }}">
+                                <span class="bi {% if stock.favourite %}bi-star{% else %}bi-star-fill{% endif %} text-warning me-2"></span>{% if stock.favourite %}Favorit entfernen{% else %}Favorit{% endif %}
+                            </a>
+                        </li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li>
+                            <button type="button" class="dropdown-item text-danger" data-delete-stock="{{ stock.id }}" data-delete-stock-name="{{ stock.name }}">
+                                <span class="bi bi-x-circle-fill me-2"></span>Löschen
+                            </button>
+                        </li>
+                    </ul>
+                </span>
             </div>
         </th>
 

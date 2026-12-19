@@ -43,7 +43,7 @@
                 background-position: right center;
                 background-repeat: no-repeat;
 
-                div {
+                > div {
                     position: relative;
                     display: block;
 
@@ -52,10 +52,41 @@
                         display: none;
                     }
 
+                    .actions-mobile {
+                        display: none;
+                    }
+
                     &:hover {
                         span.actions {
                             display: inline;
                             margin-left: 0.5rem;
+                        }
+                    }
+
+                    @media (hover: none), (pointer: coarse) {
+                        display: flex;
+                        align-items: center;
+                        gap: 0.25rem;
+
+                        .stock-name {
+                            min-width: 0;
+                            overflow-wrap: break-word;
+                        }
+
+                        span.actions {
+                            display: none;
+                        }
+
+                        &:hover {
+                            span.actions {
+                                display: none;
+                            }
+                        }
+
+                        .actions-mobile {
+                            display: inline-block;
+                            margin-left: auto;
+                            flex-shrink: 0;
                         }
                     }
                 }
