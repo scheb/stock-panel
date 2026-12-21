@@ -12,7 +12,7 @@
         "highcharts": "^13",
         "regenerator-runtime": "^0.14.1",
         "sass": "^1.109.0",
-        "sass-loader": "^17.1.1",
+        "sass-loader": "^17.2.0",
         "ts-loader": "^9.6.2",
         "typescript": "^5",
         "webpack": "^5.114.1",
