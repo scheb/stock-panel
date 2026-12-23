@@ -6,19 +6,16 @@ use App\Entity\Exchange;
 use App\Entity\RecentPrice;
 use App\Entity\Stock;
 use App\Entity\StockHistory;
+use App\Provider\PriceSource\PriceSourceInterface;
 use App\Repository\StockHistoryRepository;
 use App\Repository\StockRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Log\LoggerInterface;
 use Scheb\YahooFinanceApi\ApiClient;
-use Scheb\YahooFinanceApi\Exception\ApiException;
-use Scheb\YahooFinanceApi\Results\HistoricalData;
-use Scheb\YahooFinanceApi\Results\Quote;
 
 class StockPriceProvider
 {
-    private const int FETCH_QUOTES_MAX_TRIES = 3;
     private const int UPDATE_PERIOD_MINUTES = 5;
 
     private const string ETFS_CATEGORY = 'ETFs';
@@ -30,9 +27,13 @@ class StockPriceProvider
 
     private readonly StockRepository $stockRepo;
 
+    /**
+     * @param list<PriceSourceInterface> $priceSources Ordered list of price sources (first matching wins)
+     */
     public function __construct(
         private readonly EntityManagerInterface   $em,
         private readonly ApiClient                $api,
+        private readonly array                    $priceSources,
         private readonly EventDispatcherInterface $eventDispatcher,
         private readonly StockHistoryRepository $stockHistoryRepository,
         private readonly LoggerInterface $logger,
@@ -110,10 +111,14 @@ class StockPriceProvider
     public function initStock(Stock $stock): Stock
     {
         $symbols = $stock->getSymbols();
-        $quotes = $this->fetchQuotes($symbols);
-        $mostRecentPrice = $this->getMostRecentPrice($symbols, $quotes);
+        $recentPrices = $this->fetchRecentPrices($symbols);
+        $mostRecentPrice = $this->getMostRecentPrice($symbols, $recentPrices);
         if ($mostRecentPrice) {
             $this->updateStockPrice($stock, $mostRecentPrice);
+            $source = $this->resolveSource($mostRecentPrice->symbol);
+            if ($source && $source->usesAuthoritativeLastDayPrice()) {
+                $this->applySourceLastDayPrice($stock, $source, $mostRecentPrice->symbol);
+            }
         }
 
         return $stock;
@@ -122,20 +127,23 @@ class StockPriceProvider
     public function updateStocks(): void
     {
         $stocks = $this->getStocks();
-        $symbols = array_merge(...array_map(fn (Stock $stock): array => $stock->getSymbols(), $stocks));
-        $quotes = $this->fetchQuotes($symbols);
+        $allSymbols = $stocks ? array_merge(...array_map(fn (Stock $stock): array => $stock->getSymbols(), $stocks)) : [];
+        $recentPrices = $this->fetchRecentPrices($allSymbols);
         foreach ($stocks as $stock) {
-            $mostRecentPrice = $this->getMostRecentPrice($stock->getSymbols(), $quotes);
+            $mostRecentPrice = $this->getMostRecentPrice($stock->getSymbols(), $recentPrices);
             if (!$mostRecentPrice) {
                 continue;
             }
 
-            // Remember previous day's price
-            if (
+            $source = $this->resolveSource($mostRecentPrice->symbol);
+            if ($source && $source->usesAuthoritativeLastDayPrice()) {
+                $this->applySourceLastDayPrice($stock, $source, $mostRecentPrice->symbol);
+            } elseif (
                 null === $stock->getCurrentPriceTime()
                 || $stock->getCurrentPriceTime()->format('Y-m-d') < date('Y-m-d')
                 || $stock->getCurrentPriceTime()->format('Y-m-d') < $mostRecentPrice->time->format('Y-m-d')
             ) {
+                // Remember previous day's price
                 $stock->setLastDayPrice($stock->getCurrentPrice());
                 $stock->setLastDayPriceTime($stock->getCurrentPriceTime());
             }
@@ -149,20 +157,65 @@ class StockPriceProvider
         $this->eventDispatcher->dispatch(new StockUpdateEvent());
     }
 
-    private function getMostRecentPrice(array $symbols, array $quotes): ?RecentPrice
+    /**
+     * @param string[] $symbols
+     * @return array<string, RecentPrice>
+     */
+    private function fetchRecentPrices(array $symbols): array
+    {
+        if (!$symbols) {
+            return [];
+        }
+
+        $grouped = [];
+        $sourcesById = [];
+        foreach ($symbols as $symbol) {
+            $source = $this->resolveSource($symbol);
+            if (null === $source) {
+                continue;
+            }
+
+            $sourceId = spl_object_id($source);
+            $sourcesById[$sourceId] = $source;
+            $grouped[$sourceId][] = $symbol;
+        }
+
+        $recentPrices = [];
+        foreach ($grouped as $sourceId => $groupSymbols) {
+            $prices = $sourcesById[$sourceId]->getRecentPrices($groupSymbols);
+            foreach ($prices as $symbol => $recentPrice) {
+                $recentPrices[$symbol] = $recentPrice;
+            }
+        }
+
+        return $recentPrices;
+    }
+
+    private function resolveSource(string $symbol): ?PriceSourceInterface
+    {
+        foreach ($this->priceSources as $source) {
+            if ($source->supports($symbol)) {
+                return $source;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param string[] $symbols
+     * @param array<string, RecentPrice> $recentPrices
+     */
+    private function getMostRecentPrice(array $symbols, array $recentPrices): ?RecentPrice
     {
         $mostRecentPriceTime = null;
         $mostRecentPrice = null;
         foreach ($symbols as $symbol) {
-            if (!isset($quotes[$symbol])) {
+            if (!isset($recentPrices[$symbol])) {
                 continue; // Ignore unknown symbols
             }
 
-            $quote = $quotes[$symbol];
-            $recentPrice = RecentPrice::fromQuote($quote);
-            if (!$recentPrice) {
-                continue;
-            }
+            $recentPrice = $recentPrices[$symbol];
             if (!$mostRecentPriceTime || $recentPrice->time > $mostRecentPriceTime) {
                 $mostRecentPrice = $recentPrice;
                 $mostRecentPriceTime = $recentPrice->time;
@@ -172,36 +225,32 @@ class StockPriceProvider
         return $mostRecentPrice;
     }
 
+    private function applySourceLastDayPrice(Stock $stock, PriceSourceInterface $source, string $symbol): bool
+    {
+        $lastDayPricePoint = $source->getLastDayPrice($symbol);
+        if (null === $lastDayPricePoint) {
+            return false;
+        }
+
+        $price = $lastDayPricePoint->price;
+        $stockCurrency = $stock->getCurrency();
+        if ($stockCurrency !== $lastDayPricePoint->currency) {
+            try {
+                $price = $this->convertPrice($price, $lastDayPricePoint->currency, $stockCurrency);
+            } catch (\UnexpectedValueException) {
+                return false; // Could not determine exchange rate
+            }
+        }
+
+        $stock->setLastDayPrice($price);
+        $stock->setLastDayPriceTime($lastDayPricePoint->date);
+        return true;
+    }
+
     public function hasToUpdate(): bool
     {
         $timeout = new \DateTime("-" . self::UPDATE_PERIOD_MINUTES . " minutes");
         return $this->stockRepo->getLastUpdate() < $timeout;
-    }
-
-    /**
-     * @return Quote[] Indexed by symbol
-     */
-    private function fetchQuotes(array $symbols, int $try = 0): ?array
-    {
-        if (!$symbols) {
-            return [];
-        }
-
-        try {
-            $quotesIndex = [];
-            $quotes = $this->api->getQuotes($symbols);
-            foreach ($quotes as $quote) {
-                $quotesIndex[$quote->getSymbol()] = $quote;
-            }
-            return $quotesIndex;
-        } catch (ApiException) {
-            // Retry if the query fails
-            if ($try < self::FETCH_QUOTES_MAX_TRIES) {
-                return $this->fetchQuotes($symbols, $try + 1);
-            }
-        }
-
-        return [];
     }
 
     private function updateStockPrice(Stock $stock, RecentPrice $mostRecentPrice): void
@@ -225,7 +274,7 @@ class StockPriceProvider
                 $mostRecentPrice->priceHigh = $this->convertPrice($mostRecentPrice->priceHigh, $mostRecentPrice->currency, $stockCurrency);
                 $mostRecentPrice->change = $this->convertPrice($mostRecentPrice->change, $mostRecentPrice->currency, $stockCurrency);
             } catch (\UnexpectedValueException) {
-                return; // Cloud not determine exchange rate
+                return; // Could not determine exchange rate
             }
         }
 
@@ -276,34 +325,15 @@ class StockPriceProvider
 
     public function setLastDayPrices(): void
     {
-        $startDate = new \DateTime('-7 days');
-        $endDate = new \DateTime('today');
-
         $stocks = $this->stockRepo->findAll();
         foreach ($stocks as $stock) {
-            $symbols = $stock->getSymbols();
-            foreach ($symbols as $symbol) {
-                $historicalData = $this->api->getHistoricalQuoteData($symbol, ApiClient::INTERVAL_1_DAY, $startDate, $endDate);
-                if ($historicalData) {
-                    /** @var HistoricalData $lastDayValues */
-                    $lastDayValues = array_pop($historicalData);
-                    $quote = $this->api->getQuote($symbol);
+            foreach ($stock->getSymbols() as $symbol) {
+                $source = $this->resolveSource($symbol);
+                if (null === $source) {
+                    continue;
+                }
 
-                    $lastDayPrice = $lastDayValues->getAdjClose() ?? $lastDayValues->getClose();
-                    $lastDayPriceTime = $lastDayValues->getDate();
-
-                    // Currency conversion
-                    $stockCurrency = $stock->getCurrency();
-                    if ($stockCurrency !== $quote->getCurrency()) {
-                        try {
-                            $lastDayPrice = $this->convertPrice($lastDayPrice, $quote->getCurrency(), $stockCurrency);
-                        } catch (\UnexpectedValueException) {
-                            return; // Cloud not determine exchange rate
-                        }
-                    }
-
-                    $stock->setLastDayPrice($lastDayPrice);
-                    $stock->setLastDayPriceTime($lastDayPriceTime);
+                if ($this->applySourceLastDayPrice($stock, $source, $symbol)) {
                     $this->em->persist($stock);
                     break;
                 }
@@ -315,41 +345,34 @@ class StockPriceProvider
 
     public function updateStocksHistory(): void
     {
-        $startDate = new \DateTime('-14 days');
         $endDate = new \DateTime('today');
 
         $stocks = $this->stockRepo->findAll();
         foreach ($stocks as $stock) {
-            $symbols = $stock->getSymbols();
-            foreach ($symbols as $symbol) {
-                $quote = $this->api->getQuote($symbol);
-                if ($quote) {
-                    $historicalDataPoints = $this->api->getHistoricalQuoteData($symbol, ApiClient::INTERVAL_1_DAY, $startDate, $endDate);
-                    foreach ($historicalDataPoints as $historicalData) {
-                        $price = $historicalData->getAdjClose() ?? $historicalData->getClose();
-                        if ($price <= 0) {
-                            continue;
-                        }
-                        $priceDate = $historicalData->getDate();
+            $stockCurrency = $stock->getCurrency();
+            foreach ($stock->getSymbols() as $symbol) {
+                $source = $this->resolveSource($symbol);
+                if (null === $source) {
+                    continue;
+                }
 
-                        // Currency conversion
-                        $stockCurrency = $stock->getCurrency();
-                        if ($stockCurrency !== $quote->getCurrency()) {
-                            try {
-                                $price = $this->convertPrice($price, $quote->getCurrency(), $stockCurrency);
-                            } catch (\UnexpectedValueException) {
-                                continue; // Cloud not determine exchange rate
-                            }
+                foreach ($source->getHistoricalPrices($symbol, $endDate) as $point) {
+                    $price = $point->price;
+                    if ($stockCurrency !== $point->currency) {
+                        try {
+                            $price = $this->convertPrice($price, $point->currency, $stockCurrency);
+                        } catch (\UnexpectedValueException) {
+                            continue; // Could not determine exchange rate
                         }
-
-                        $stockHistory = new StockHistory();
-                        $stockHistory
-                            ->setStock($stock)
-                            ->setSymbol($symbol)
-                            ->setDate($priceDate)
-                            ->setPrice($price);
-                        $this->stockHistoryRepository->insertOrUpdate($stockHistory);
                     }
+
+                    $stockHistory = new StockHistory();
+                    $stockHistory
+                        ->setStock($stock)
+                        ->setSymbol($symbol)
+                        ->setDate($point->date)
+                        ->setPrice($price);
+                    $this->stockHistoryRepository->insertOrUpdate($stockHistory);
                 }
             }
         }

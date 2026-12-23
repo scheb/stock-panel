@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Provider;
 
 use App\Entity\Stock;
+use App\Provider\NobleBc\NobleBcApi;
 use App\Repository\StockRepository;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -30,6 +31,9 @@ class StockEarningsProvider
         $stocks = $this->stockRepository->getAll();
         foreach ($stocks as $stock) {
             foreach ($stock->getSymbols() as $symbol) {
+                if (NobleBcApi::isMetalSymbol($symbol)) {
+                    continue;
+                }
                 try {
                     $earnings = $this->yahooFinanceApi->getNextEarningsDate($symbol);
                     if (isset($earnings[0]['raw'])) {

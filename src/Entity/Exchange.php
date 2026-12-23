@@ -44,6 +44,9 @@ enum Exchange: string
     // Asia
     case HKG = 'HKG';
 
+    // Commodities / Rare Metals
+    case NOBLE_BC = 'NOBLE_BC';
+
     public function label(): string
     {
         return match($this) {
@@ -80,6 +83,8 @@ enum Exchange: string
             self::STO => 'Stockholm',
 
             self::HKG => 'Hong Kong',
+
+            self::NOBLE_BC => 'Noble BC',
         };
     }
 
@@ -119,6 +124,8 @@ enum Exchange: string
             self::STO => '🇸🇪',
 
             self::HKG => '🇭🇰',
+
+            self::NOBLE_BC => '🇩🇪',
         };
     }
 }

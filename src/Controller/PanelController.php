@@ -4,6 +4,7 @@ namespace App\Controller;
 
 use App\Entity\PortfolioPerformance;
 use App\Entity\Stock;
+use App\Provider\NobleBc\NobleBcApi;
 use App\Provider\StockPriceProvider;
 use App\Provider\YahooFinanceApi;
 use App\Repository\StockHistoryRepository;
@@ -100,6 +101,10 @@ class PanelController extends AbstractController
         if (!$symbol) {
             // Fallback when there is no current price set
             $symbol = $stock->getSymbols()[0] ?? null;
+        }
+
+        if (!$symbol || NobleBcApi::isMetalSymbol($symbol)) {
+            return new JsonResponse(['price' => [], 'volume' => []]);
         }
 
         $chartsData = $this->financeApi->getChartsData($symbol, $range);

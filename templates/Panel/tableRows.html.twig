@@ -3,7 +3,11 @@
         <th style="background-image: url('{{ path("stock_change_history", {"id": stock.id}) }}?t={{ "now"|date("YmdH") }}');">
             <div>
                 {% if stock.currentPriceSymbol %}
-                    <a href="https://finance.yahoo.com/quote/{{ stock.currentPriceSymbol }}/" target="_blank" rel="external" class="stock-name">{{ stock.name }}</a>
+                    {% if stock.currentPriceSymbol|lower starts with 'metal:' %}
+                        <a href="https://noble-bc.de/rohstoffe/{{ stock.currentPriceSymbol|slice(6)|lower }}/" target="_blank" rel="external" class="stock-name">{{ stock.name }}</a>
+                    {% else %}
+                        <a href="https://finance.yahoo.com/quote/{{ stock.currentPriceSymbol }}/" target="_blank" rel="external" class="stock-name">{{ stock.name }}</a>
+                    {% endif %}
                 {% else %}
                     <span class="stock-name">{{ stock.name }}</span>
                 {% endif %}
