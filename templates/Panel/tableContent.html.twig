@@ -28,20 +28,30 @@
         {% include "Panel/tableRows.html.twig" %}
         </tbody>
     {% endfor %}
+    {% set performanceRows = [
+        { label: 'Aktien', performance: stocksPerformance },
+        { label: 'Metalle', performance: metalsPerformance },
+    ]|filter(row => row.performance.investment > 0) %}
+    {% if performanceRows is not empty %}
     <tfoot class="isPrivate">
-        <tr>
-            <td class="hideColumn"></td>
-            <td class="hideColumn"></td>
-            <td class="hideColumn"></td>
-            <td><strong>{{ performance.currentValue|sonata_number_format_currency(performance.currency) }}</strong></td>
-            <td class="{{ performance.profitIndicator }}">
-                <div>{{ performance.profitPercent|sonata_number_format_percent({'fraction_digits': 2}, {'positive_prefix': '+'}) }}</div>
-                <div class="isPrivate">{{ performance.profit|sonata_number_format_currency(performance.currency, {}, {'positive_prefix': '+'}) }}</div>
-            </td>
-            <td class="{{ performance.profitSinceLastDayIndicator }}">
-                <div>{{ performance.profitSinceLastDayPercent|sonata_number_format_percent({'fraction_digits': 2}, {'positive_prefix': '+'}) }}</div>
-                <div class="isPrivate">{{ performance.profitSinceLastDay|sonata_number_format_currency(performance.currency, {}, {'positive_prefix': '+'}) }}</div>
-            </td>
-        </tr>
+        {% for row in performanceRows %}
+            {% set performance = row.performance %}
+            <tr>
+                <th colspan="3" class="hideColumn text-end fw-normal">{{ row.label }}</th>
+                <td>
+                    <div class="d-sm-none text-muted small">{{ row.label }}</div>
+                    <strong>{{ performance.currentValue|sonata_number_format_currency(performance.currency) }}</strong>
+                </td>
+                <td class="{{ performance.profitIndicator }}">
+                    <div>{{ performance.profitPercent|sonata_number_format_percent({'fraction_digits': 2}, {'positive_prefix': '+'}) }}</div>
+                    <div class="isPrivate">{{ performance.profit|sonata_number_format_currency(performance.currency, {}, {'positive_prefix': '+'}) }}</div>
+                </td>
+                <td class="{{ performance.profitSinceLastDayIndicator }}">
+                    <div>{{ performance.profitSinceLastDayPercent|sonata_number_format_percent({'fraction_digits': 2}, {'positive_prefix': '+'}) }}</div>
+                    <div class="isPrivate">{{ performance.profitSinceLastDay|sonata_number_format_currency(performance.currency, {}, {'positive_prefix': '+'}) }}</div>
+                </td>
+            </tr>
+        {% endfor %}
     </tfoot>
+    {% endif %}
 </table>

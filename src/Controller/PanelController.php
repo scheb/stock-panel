@@ -45,9 +45,20 @@ class PanelController extends AbstractController
         $updateDates = array_values(array_filter(array_map(fn (Stock $stock) => $stock->getUpdatedAt(), $stocks)));
         $lastUpdateDate = $updateDates ? max($updateDates) : null;
 
+        $equityStocks = [];
+        $metalStocks = [];
+        foreach ($stocks as $stock) {
+            if ($this->isMetal($stock)) {
+                $metalStocks[] = $stock;
+            } else {
+                $equityStocks[] = $stock;
+            }
+        }
+
         return [
             'categories' => $stockCategories,
-            'performance' => new PortfolioPerformance($this->stockPriceProvider, $stocks, 'EUR'),
+            'stocksPerformance' => new PortfolioPerformance($this->stockPriceProvider, $equityStocks, 'EUR'),
+            'metalsPerformance' => new PortfolioPerformance($this->stockPriceProvider, $metalStocks, 'EUR'),
             'lastUpdateDate' => $lastUpdateDate,
         ];
     }
@@ -97,13 +108,12 @@ class PanelController extends AbstractController
             throw $this->createNotFoundException('Stock not found');
         }
 
-        $symbol = $stock->getCurrentPriceSymbol();
-        if (!$symbol) {
-            // Fallback when there is no current price set
-            $symbol = $stock->getSymbols()[0] ?? null;
+        if ($this->isMetal($stock)) {
+            return new JsonResponse(['price' => [], 'volume' => []]);
         }
 
-        if (!$symbol || NobleBcApi::isMetalSymbol($symbol)) {
+        $symbol = $stock->getCurrentPriceSymbol() ?: ($stock->getSymbols()[0] ?? null);
+        if (!$symbol) {
             return new JsonResponse(['price' => [], 'volume' => []]);
         }
 
@@ -125,6 +135,17 @@ class PanelController extends AbstractController
         }
 
         return $this->render("Panel/tableContent.html.twig", $this->getStockTableVariables());
+    }
+
+    private function isMetal(Stock $stock): bool
+    {
+        $symbol = $stock->getCurrentPriceSymbol();
+        if (!$symbol) {
+            // Fallback when there is no current price set
+            $symbol = $stock->getSymbols()[0] ?? null;
+        }
+
+        return null !== $symbol && NobleBcApi::isMetalSymbol($symbol);
     }
 
     private function getStock(int $id): ?Stock
